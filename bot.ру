@@ -3,6 +3,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.types import Message
 from aiogram.filters import CommandStart, Command
 import asyncio
+from aiohttp import web
 
 TOKEN = os.getenv("TOKEN")
 NAMES = ["Ира", "Юра", "Оля"]
@@ -25,7 +26,21 @@ async def draw(msg: Message):
     used.add(choice)
     await msg.answer(f"🎲 Тебе выпало: {choice}")
 
+# Фейковый сервер для Render (чтобы он думал, что это сайт)
+async def handle(request):
+    return web.Response(text="Bot is running!")
+
 async def main():
+    # Запускаем мини-сайт на порту, который даёт Render
+    port = int(os.environ.get("PORT", 8080))
+    app = web.Application()
+    app.router.add_get('/', handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+    
+    # Запускаем самого бота
     await dp.start_polling(bot)
 
 if __name__ == "__main__":

@@ -6,11 +6,18 @@ import asyncio
 from aiohttp import web
 
 TOKEN = os.getenv("TOKEN")
-NAMES = ["Ира", "Юра", "Кирилл", " Варя"]
-used = set()
+NAMES = ["Ира", "Юра", "Кирилл", "Варя"]
+
+# ВАШ ID УЖЕ ВСТАВЛЕН
+ADMIN_ID = 2030891463 
+
+used = {} # Тут хранится, кто что выбил
 
 bot = Bot(TOKEN)
 dp = Dispatcher()
+
+def is_admin(msg: Message) -> bool:
+    return msg.from_user.id == ADMIN_ID
 
 @dp.message(CommandStart())
 async def start(msg: Message):
@@ -18,20 +25,61 @@ async def start(msg: Message):
 
 @dp.message(Command("выбить"))
 async def draw(msg: Message):
+    # Проверяем, не выбил ли этот человек уже имя
+    for name, user in used.items():
+        if user == msg.from_user.full_name:
+            await msg.answer(f"Вы уже выбили имя: {name} 😉")
+            return
+
     free = [n for n in NAMES if n not in used]
     if not free:
         await msg.answer("Все имена уже выбиты 😢")
         return
+        
     choice = random.choice(free)
-    used.add(choice)
+    used[choice] = msg.from_user.full_name
     await msg.answer(f"🎲 Тебе выпало: {choice}")
 
-# Фейковый сервер для Render (чтобы он думал, что это сайт)
+# --- АДМИН ПАНЕЛЬ ---
+
+@dp.message(Command("status"))
+async def status(msg: Message):
+    if not is_admin(msg):
+        return 
+        
+    if not used:
+        await msg.answer("Пока никто ничего не выбил.")
+        return
+        
+    text = "📊 **Кто что выбил:**\n\n"
+    for name, user in used.items():
+        text += f"• {name} — {user}\n"
+        
+    free = [n for n in NAMES if n not in used]
+    text += f"\n🔹 **Осталось свободных:** {len(free)}"
+    await msg.answer(text, parse_mode="Markdown")
+
+@dp.message(Command("reset"))
+async def reset(msg: Message):
+    if not is_admin(msg):
+        return
+        
+    used.clear()
+    await msg.answer("✅ Все результаты сброшены! Можно выбивать заново.")
+
+@dp.message(Command("names"))
+async def show_names(msg: Message):
+    if not is_admin(msg):
+        return
+        
+    await msg.answer(f"📝 Все имена: {', '.join(NAMES)}")
+
+# --- КОНЕЦ АДМИН ПАНЕЛИ ---
+
 async def handle(request):
     return web.Response(text="Bot is running!")
 
 async def main():
-    # Запускаем мини-сайт на порту, который даёт Render
     port = int(os.environ.get("PORT", 8080))
     app = web.Application()
     app.router.add_get('/', handle)
@@ -40,7 +88,6 @@ async def main():
     site = web.TCPSite(runner, '0.0.0.0', port)
     await site.start()
     
-    # Запускаем самого бота
     await dp.start_polling(bot)
 
 if __name__ == "__main__":

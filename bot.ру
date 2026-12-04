@@ -6,7 +6,7 @@ import asyncio
 from aiohttp import web
 
 TOKEN = os.getenv("TOKEN")
-NAMES = ["Ира", "Юра", "Оля"]
+NAMES = ["Ира", "Юра", "Кирилл", " Варя"]
 used = set()
 
 bot = Bot(TOKEN)

@@ -1,0 +1,32 @@
+import random, os
+from aiogram import Bot, Dispatcher
+from aiogram.types import Message
+from aiogram.filters import CommandStart, Command
+import asyncio
+
+TOKEN = os.getenv("TOKEN")
+NAMES = ["Ира", "Юра", "Оля"]
+used = set()
+
+bot = Bot(TOKEN)
+dp = Dispatcher()
+
+@dp.message(CommandStart())
+async def start(msg: Message):
+    await msg.answer("Привет! Напиши /выбить — получишь случайное имя. Повторов не будет.")
+
+@dp.message(Command("выбить"))
+async def draw(msg: Message):
+    free = [n for n in NAMES if n not in used]
+    if not free:
+        await msg.answer("Все имена уже выбиты 😢")
+        return
+    choice = random.choice(free)
+    used.add(choice)
+    await msg.answer(f"🎲 Тебе выпало: {choice}")
+
+async def main():
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
+    asyncio.run(main())
